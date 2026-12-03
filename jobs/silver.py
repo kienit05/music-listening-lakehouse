@@ -17,6 +17,10 @@ from schemas.listen_schema import LISTEN_SCHEMA
 from transforms.dq import add_dq_reason
 from transforms.flatten import flatten_listens
 
+from transforms.dedup import add_listen_id
+
+
+
 BRONZE = "data/bronze/listens"
 SILVER = "data/silver/listens"
 QUARANTINE = "data/silver/quarantine"
@@ -59,12 +63,16 @@ def main():
     tagged = (add_dq_reason(flatten_listens(raw), dump_end_ts)
               .withColumn("batch_id", F.lit(batch_id)))
 
-    # write: valid rows to Silver, broken rows (with reason) to quarantine
-    write_batch(tagged.filter(F.col("dq_reason").isNull()).drop("dq_reason", "_corrupt"), SILVER)
+    # write: valid rows to Silver (with listen_id), broken rows to quarantine
+    valid_df = (tagged.filter(F.col("dq_reason").isNull())
+                .drop("dq_reason", "_corrupt"))
+    write_batch(add_listen_id(valid_df), SILVER)
     write_batch(tagged.filter(F.col("dq_reason").isNotNull()), QUARANTINE)
 
     # metrics: read back what was written (small, fast Parquet reads)
-    valid = spark.read.parquet(f"{SILVER}/batch_id={batch_id}").count()
+    written = spark.read.parquet(f"{SILVER}/batch_id={batch_id}")
+    valid = written.count()
+    dup_in_batch = valid - written.select("listen_id").distinct().count()
     by_reason = {r["dq_reason"]: r["count"] for r in
                  spark.read.parquet(f"{QUARANTINE}/batch_id={batch_id}")
                  .groupBy("dq_reason").count().collect()}
@@ -78,6 +86,7 @@ def main():
         "by_reason": by_reason,
         "reconciled": info["listens"] == valid + quarantined,
         "seconds": round(time.time() - started, 1),
+        "dup_in_batch": dup_in_batch,
     }
     METRICS.mkdir(parents=True, exist_ok=True)
     (METRICS / f"silver_{batch_id}.json").write_text(json.dumps(metrics, indent=2))
