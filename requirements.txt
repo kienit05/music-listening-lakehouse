@@ -5,3 +5,5 @@ google-cloud-storage
 google-cloud-bigquery
 pytest
 chispa
+pandas==3.1.2
+pyarrow==26.0.1
