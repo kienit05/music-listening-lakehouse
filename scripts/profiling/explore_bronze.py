@@ -1,6 +1,6 @@
 """Read one Bronze batch with the explicit schema and print basic checks.
 
-Usage: python scripts/explore_bronze.py 2026-11-26
+Usage: python scripts/profiling/explore_bronze.py 2026-11-26
 """
 import sys
 import time
