@@ -10,3 +10,5 @@ services:
       GOOGLE_APPLICATION_CREDENTIALS: /app/secrets/gcp-key.json
     ports:
       - "4040:4040"        # Spark UI
+    env_file:
+      - .env
