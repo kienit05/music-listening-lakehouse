@@ -65,6 +65,17 @@ def main():
             ),
         )
     )
+    seed = (
+        spark.read.option("header", True)
+        .csv("seeds/client_kind.csv")
+        .withColumnRenamed("submission_client", "seed_client")
+    )
+    clients = (
+        clients.withColumn("_client", F.coalesce("submission_client", F.lit("(null)")))
+        .join(seed, F.col("_client") == F.col("seed_client"), "left")
+        .withColumn("client_kind", F.coalesce("client_kind", F.lit("unclassified")))
+        .drop("_client", "seed_client")
+    )
     clients.write.mode("overwrite").parquet(f"{GOLD}/dim_client")
 
     # --- dim_date: lịch 2000-01-01 .. 2030-12-31 ---
