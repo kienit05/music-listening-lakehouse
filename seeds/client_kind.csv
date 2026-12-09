@@ -1,0 +1,41 @@
+submission_client,client_kind
+ListenBrainz lastfm importer v2,importer
+Spotify Extended Streaming History Importer,importer
+ListenBrainz Archive Importer,importer
+koito-backfill,importer
+Libre.fm Archive Importer,importer
+spotify-history-import,importer
+lastfm-export,importer
+github:mwiencek/lastfm-listenbrainz-sync,importer
+lastfm-supabase import,importer
+homelab spotify2lb,importer
+flavio-history-merge,importer
+swinsian-library-importer,importer
+lastfm-export-import,importer
+spotify-extended-history-import,importer
+lastfm-history-import,importer
+Last.fm CSV import,importer
+lastfm-json-import,importer
+lastfm-csv-import (edi #0678),importer
+https://gist.github.com/fuddl/e17aa687df6ac1c7cbee5650ccfbc889,importer
+youtube-music-takeout-import,importer
+Last.fm CSV Importer,importer
+Audioscrobbler Archive Importer,importer
+lastfm-csv-import,importer
+lastfm-to-lb-export,importer
+lastfm-to-listenbrainz,importer
+spotify-export-import,importer
+listenbrainz,live_app
+navidrome,live_app
+Pano Scrobbler,live_app
+Web Scrobbler,live_app
+ListenBrainz Android,live_app
+Roon,live_app
+ListenBrainz plugin for Jellyfin,live_app
+Morphe,live_app
+eavesdrop.fm,live_app
+foo_listenbrainz2,live_app
+Metrolist,live_app
+multi-scrobbler,mixed
+(null),unknown
+music-recommender,unknown
