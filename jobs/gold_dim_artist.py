@@ -82,7 +82,7 @@ def main():
             F.countDistinct("artist_name").alias("n_name_variants"),
         )
         .withColumn(
-            "resolution_method",
+            "key_source",
             F.expr("element_at(array('mbid','borrowed_mbid','ambiguous_name','name_only'), rank)"),
         )
         .drop("rank")
@@ -103,7 +103,7 @@ def main():
     n = d.count()
     n_keys = d.select("artist_key").distinct().count()
     print(f"dim_artist: {n} dòng, {n_keys} khóa riêng biệt, khóa duy nhất: {n == n_keys}")
-    d.groupBy("resolution_method").count().orderBy(F.desc("count")).show()
+    d.groupBy("key_source").count().orderBy(F.desc("count")).show()
     spark.stop()
 
 
