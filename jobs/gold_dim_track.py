@@ -10,6 +10,8 @@ from pyspark.sql import SparkSession, functions as F
 
 from transforms.normalize import normalize_name
 
+from transforms.checks import check_equal, enforce
+
 SILVER = "data/silver/listens"
 GOLD = "data/gold"
 ID = "lastfm_artist_mbid"
@@ -60,11 +62,18 @@ def main():
 
     d = spark.read.parquet(f"{GOLD}/dim_track")
     n = d.count()
-    print(f"track_map rows : {tm.count():,}  (phải = 6,507,017)")
-    print(f"dim_track rows : {n:,}  (kỳ vọng 5,609,868)")
-    print(f"track_key duy nhất: {d.select('track_key').distinct().count() == n}")
-    print(f"tổng listens   : {d.agg(F.sum('listens')).collect()[0][0]:,}  (phải = 51,522,874)")
-    print(f"track_key null : {tm.filter(F.col('track_key').isNull()).count():,}  (phải = 0)")
+    n_silver = spark.read.parquet(SILVER).count()
+
+    enforce(
+        [
+            check_equal("track_key duy nhất trong dim_track", d.select("track_key").distinct().count(), n),
+            check_equal("tổng listens dim_track = số dòng Silver", d.agg(F.sum("listens")).collect()[0][0], n_silver),
+            check_equal("tổng listens track_map = số dòng Silver", tm.agg(F.sum("listens")).collect()[0][0], n_silver),
+            check_equal("track_key null trong track_map", tm.filter(F.col("track_key").isNull()).count(), 0),
+        ],
+        label="gold_dim_track",
+    )
+    print(f"dim_track rows : {n:,}  |  track_map rows : {tm.count():,}")
 
 
 if __name__ == "__main__":
