@@ -11,6 +11,9 @@ sys.path.insert(0, ".")
 
 from pyspark.sql import SparkSession, functions as F
 
+from transforms.checks import check_equal, enforce
+from transforms.dedup import drop_duplicates_in_batch
+
 SILVER = "data/silver/listens"
 GOLD = "data/gold"
 ID = "lastfm_artist_mbid"
@@ -79,7 +82,9 @@ def main():
         drop_ids = dups.filter(F.col("keep_batch") != b).select("listen_id")
         silver_rows = silver.count()
         dropped = silver.join(F.broadcast(drop_ids), "listen_id", "left_semi").count()
-        kept = silver.join(F.broadcast(drop_ids), "listen_id", "left_anti")
+        kept = drop_duplicates_in_batch(
+            silver.join(F.broadcast(drop_ids), "listen_id", "left_anti")
+        )
 
         j1 = kept.join(
             tmap,
@@ -133,13 +138,21 @@ def main():
             F.sum(F.col("release_key").isNull().cast("int")).alias("no_release"),
             F.sum(F.col("is_backfill").cast("int")).alias("backfill"),
         ).collect()[0]
-        ok = stats["rows"] == silver_rows - dropped
-        print(
-            f"[{b}] silver={silver_rows:,} bỏ trùng={dropped:,} fact={stats['rows']:,} "
-            f"khớp={ok} | key null: artist={stats['no_artist']} track={stats['no_track']} "
-            f"release={stats['no_release']} | backfill={stats['backfill']:,} | {time.time() - t0:.1f} s"
+        in_batch_dups = silver_rows - dropped - stats["rows"]
+        enforce(
+            [
+                check_equal(f"[{b}] listen_id duy nhất trong fact", w.select("listen_id").distinct().count(), stats["rows"]),
+                check_equal(f"[{b}] artist_key null", stats["no_artist"], 0),
+                check_equal(f"[{b}] track_key null", stats["no_track"], 0),
+                check_equal(f"[{b}] release_key null", stats["no_release"], 0),
+            ],
+            label=f"gold_fact_listens {b}",
         )
-
+        print(
+            f"[{b}] silver={silver_rows:,} bỏ trùng giữa batch={dropped:,} "
+            f"bỏ trùng trong batch={in_batch_dups:,} fact={stats['rows']:,} "
+            f"backfill={stats['backfill']:,} | {time.time() - t0:.1f} s"
+        )
 
 if __name__ == "__main__":
     main()
