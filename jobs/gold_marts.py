@@ -8,6 +8,8 @@ sys.path.insert(0, ".")
 
 from pyspark.sql import SparkSession, functions as F
 
+from transforms.checks import check_equal, enforce
+
 GOLD = "data/gold"
 
 
@@ -52,15 +54,28 @@ def main():
     top.write.mode("overwrite").parquet(f"{GOLD}/mart_top_artists")
 
     # --- kiểm tra ---
+    # --- kiểm tra ---
+    exp = fact.agg(
+        F.count("*").alias("rows"),
+        F.sum(F.col("is_backfill").cast("int")).alias("backfill"),
+        F.countDistinct("artist_key").alias("artists"),
+    ).collect()[0]
+
     d = spark.read.parquet(f"{GOLD}/mart_daily_listens")
     s = d.agg(F.sum("listens"), F.sum("backfill_listens"), F.count("*")).collect()[0]
-    print(f"mart_daily_listens: {s[2]:,} dòng")
-    print(f"  tổng listens  = {s[0]:,}  (phải = 51,206,203)")
-    print(f"  tổng backfill = {s[1]:,}  (phải = 45,972,904)")
-
     t = spark.read.parquet(f"{GOLD}/mart_top_artists")
-    s = t.agg(F.sum("listens"), F.count("*")).collect()[0]
-    print(f"mart_top_artists: {s[1]:,} dòng (phải = 1,097,304), tổng listens = {s[0]:,}")
+    ts = t.agg(F.sum("listens"), F.count("*")).collect()[0]
+
+    enforce(
+        [
+            check_equal("mart_daily: tổng listens = số dòng fact", s[0], exp["rows"]),
+            check_equal("mart_daily: tổng backfill = backfill của fact", s[1], exp["backfill"]),
+            check_equal("mart_top_artists: tổng listens = số dòng fact", ts[0], exp["rows"]),
+            check_equal("mart_top_artists: số nghệ sĩ = số artist_key của fact", ts[1], exp["artists"]),
+        ],
+        label="gold_marts",
+    )
+    print(f"mart_daily_listens: {s[2]:,} dòng | mart_top_artists: {ts[1]:,} dòng")
     t.orderBy(F.desc("listeners")).select(
         "artist_name", "listeners", "listens", "key_source"
     ).show(10, truncate=False)
