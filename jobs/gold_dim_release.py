@@ -10,6 +10,8 @@ from pyspark.sql import SparkSession, functions as F
 
 from transforms.normalize import normalize_name
 
+from transforms.checks import check_equal, enforce
+
 SILVER = "data/silver/listens"
 GOLD = "data/gold"
 ID = "lastfm_artist_mbid"
@@ -64,13 +66,20 @@ def main():
 
     d = spark.read.parquet(f"{GOLD}/dim_release")
     n = d.count()
+    n_silver = spark.read.parquet(SILVER).count()
     unknown = rm.filter(F.col("release_norm").isNull()).agg(F.sum("listens")).collect()[0][0]
-    print(f"release_map rows : {rm.count():,}")
-    print(f"dim_release rows : {n:,}")
-    print(f"release_key duy nhất: {d.select('release_key').distinct().count() == n}")
-    print(f"tổng listens     : {d.agg(F.sum('listens')).collect()[0][0]:,}  (phải = 51,522,874)")
-    print(f"release_key null : {rm.filter(F.col('release_key').isNull()).count():,}  (phải = 0)")
-    print(f"listens không có album: {unknown:,}  (kỳ vọng khoảng 2,758,319)")
+
+    enforce(
+        [
+            check_equal("release_key duy nhất trong dim_release", d.select("release_key").distinct().count(), n),
+            check_equal("tổng listens dim_release = số dòng Silver", d.agg(F.sum("listens")).collect()[0][0], n_silver),
+            check_equal("tổng listens release_map = số dòng Silver", rm.agg(F.sum("listens")).collect()[0][0], n_silver),
+            check_equal("release_key null trong release_map", rm.filter(F.col("release_key").isNull()).count(), 0),
+        ],
+        label="gold_dim_release",
+    )
+    print(f"dim_release rows : {n:,}  |  release_map rows : {rm.count():,}")
+    print(f"listens không có album: {unknown:,}")
 
 
 if __name__ == "__main__":
