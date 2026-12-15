@@ -9,6 +9,8 @@ sys.path.insert(0, ".")
 
 from pyspark.sql import SparkSession, functions as F
 
+from transforms.keys import client_key, user_key
+
 SILVER = "data/silver/listens"
 GOLD = "data/gold"
 
@@ -40,10 +42,7 @@ def main():
             F.min("listened_ts").alias("first_listen_ts"),
             F.max("listened_ts").alias("last_listen_ts"),
         )
-        .withColumn(
-            "user_key",
-            F.sha2(F.concat_ws("|", F.col("user_name"), F.lit(salt)), 256),
-        )
+        .withColumn("user_key", user_key(salt))
         .select("user_key", "first_listen_ts", "last_listen_ts")
     )
     users.write.mode("overwrite").parquet(f"{GOLD}/dim_user")
@@ -52,18 +51,7 @@ def main():
     clients = (
         silver.select("submission_client", "media_player", "music_service")
         .distinct()
-        .withColumn(
-            "client_key",
-            F.sha2(
-                F.concat_ws(
-                    "|",
-                    F.coalesce("submission_client", F.lit("")),
-                    F.coalesce("media_player", F.lit("")),
-                    F.coalesce("music_service", F.lit("")),
-                ),
-                256,
-            ),
-        )
+        .withColumn("client_key", client_key())
     )
     seed = (
         spark.read.option("header", True)
