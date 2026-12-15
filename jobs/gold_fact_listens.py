@@ -11,6 +11,7 @@ sys.path.insert(0, ".")
 
 from pyspark.sql import SparkSession, functions as F
 
+from transforms.keys import client_key, user_key
 from transforms.checks import check_equal, enforce
 from transforms.dedup import drop_duplicates_in_batch
 
@@ -102,15 +103,7 @@ def main():
         )
 
         lag = F.datediff(F.to_date(F.lit(b)), F.col("listened_date"))
-        client_key = F.sha2(
-            F.concat_ws(
-                "|",
-                F.coalesce("submission_client", F.lit("")),
-                F.coalesce("media_player", F.lit("")),
-                F.coalesce("music_service", F.lit("")),
-            ),
-            256,
-        )
+
         fact = j2.select(
             "listen_id",
             "batch_id",
@@ -118,8 +111,8 @@ def main():
             "listened_date",
             "listened_hour",
             F.date_format("listened_date", "yyyyMMdd").cast("int").alias("date_key"),
-            F.sha2(F.concat_ws("|", F.col("user_name"), F.lit(salt)), 256).alias("user_key"),
-            client_key.alias("client_key"),
+            user_key(salt).alias("user_key"),
+            client_key().alias("client_key"),
             "artist_key",
             "track_key",
             "release_key",
