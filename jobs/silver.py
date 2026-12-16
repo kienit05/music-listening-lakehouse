@@ -16,6 +16,7 @@ from pyspark.sql import functions as F
 from schemas.listen_schema import LISTEN_SCHEMA
 from transforms.dq import add_dq_reason
 from transforms.flatten import flatten_listens
+from transforms.checks import check_equal, enforce
 
 from transforms.dedup import add_listen_id
 
@@ -93,6 +94,11 @@ def main():
     print(json.dumps(metrics, indent=2))
     spark.stop()
 
+    # metrics đã được ghi ở trên, nên nếu sai thì vẫn còn bằng chứng để xem
+    enforce(
+        [check_equal(f"[{batch_id}] input = valid + quarantined", info["listens"], valid + quarantined)],
+        label="silver",
+    )
 
 if __name__ == "__main__":
     main()
