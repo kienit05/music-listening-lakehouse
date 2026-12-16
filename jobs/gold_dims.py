@@ -10,16 +10,15 @@ sys.path.insert(0, ".")
 from pyspark.sql import SparkSession, functions as F
 
 from transforms.keys import client_key, user_key
+from transforms.checks import check_equal, enforce
 
 SILVER = "data/silver/listens"
 GOLD = "data/gold"
 
 
-def check(spark, name, key):
+def unique_key_check(spark, name, key):
     d = spark.read.parquet(f"{GOLD}/{name}")
-    n = d.count()
-    k = d.select(key).distinct().count()
-    print(f"{name}: {n} dòng, {k} khóa riêng biệt, khóa duy nhất: {n == k}")
+    return check_equal(f"{name}: {key} duy nhất", d.select(key).distinct().count(), d.count())
 
 
 def main():
@@ -82,16 +81,22 @@ def main():
     dates.write.mode("overwrite").parquet(f"{GOLD}/dim_date")
 
     # --- kiểm tra ---
-    print(f"số user_name riêng biệt trong Silver: {n_users_raw}")
-    check(spark, "dim_user", "user_key")
-    check(spark, "dim_client", "client_key")
-    check(spark, "dim_date", "date_key")
     missing = (
         silver.select(F.col("listened_date").alias("date")).distinct()
         .join(dates.select("date"), "date", "left_anti")
         .count()
     )
-    print(f"ngày trong Silver không có trong dim_date: {missing}")
+    enforce(
+        [
+            unique_key_check(spark, "dim_user", "user_key"),
+            unique_key_check(spark, "dim_client", "client_key"),
+            unique_key_check(spark, "dim_date", "date_key"),
+            check_equal("dim_user: số dòng = số user_name khác nhau trong Silver",
+                        spark.read.parquet(f"{GOLD}/dim_user").count(), n_users_raw),
+            check_equal("ngày trong Silver không có trong dim_date", missing, 0),
+        ],
+        label="gold_dims",
+    )
     spark.stop()
 
 
