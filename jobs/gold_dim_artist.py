@@ -9,6 +9,7 @@ sys.path.insert(0, ".")
 from pyspark.sql import SparkSession, functions as F
 
 from transforms.normalize import normalize_name
+from transforms.checks import check_equal, enforce
 
 SILVER = "data/silver/listens"
 GOLD = "data/gold"
@@ -101,8 +102,16 @@ def main():
     )
     d = spark.read.parquet(f"{GOLD}/dim_artist")
     n = d.count()
-    n_keys = d.select("artist_key").distinct().count()
-    print(f"dim_artist: {n} dòng, {n_keys} khóa riêng biệt, khóa duy nhất: {n == n_keys}")
+    n_silver = spark.read.parquet(SILVER).count()
+    enforce(
+        [
+            check_equal("tổng listens artist_map = số dòng Silver", total, n_silver),
+            check_equal("artist_key duy nhất trong dim_artist", d.select("artist_key").distinct().count(), n),
+            check_equal("artist_key null trong artist_map", m.filter(F.col("artist_key").isNull()).count(), 0),
+        ],
+        label="gold_dim_artist",
+    )
+    print(f"dim_artist: {n:,} dòng")
     d.groupBy("key_source").count().orderBy(F.desc("count")).show()
     spark.stop()
 
