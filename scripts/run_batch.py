@@ -26,6 +26,7 @@ def build_steps(date):
         ("fact", [py, "jobs/gold_fact_listens.py", "--date", date]),
         ("marts", [py, "jobs/gold_marts.py"]),
         ("integrity", [py, "scripts/quality/gold_integrity.py"]),
+        ("export", [py, "scripts/export/bq_export.py"]),
         ("local_counts", [py, "scripts/quality/local_counts.py"]),
     ]
 
