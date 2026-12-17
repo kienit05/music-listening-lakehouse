@@ -23,7 +23,7 @@ def build_steps(date):
         ("dim_track", [py, "jobs/gold_dim_track.py"]),
         ("dim_release", [py, "jobs/gold_dim_release.py"]),
         ("dims", [py, "jobs/gold_dims.py"]),
-        ("fact", [py, "jobs/gold_fact_listens.py", "--date", date]),
+        ("fact", [py, "jobs/gold_fact_listens.py"]),
         ("marts", [py, "jobs/gold_marts.py"]),
         ("integrity", [py, "scripts/quality/gold_integrity.py"]),
         ("export", [py, "scripts/export/bq_export.py"]),
