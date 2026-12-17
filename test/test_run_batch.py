@@ -11,8 +11,9 @@ def names(steps):
 
 def test_date_is_passed_to_batch_steps_only():
     steps = dict(build_steps(DATE))
-    for name in ("download", "bronze", "silver", "fact"):
+    for name in ("download", "bronze", "silver"):
         assert DATE in steps[name]
+    assert DATE not in steps["fact"]   # fact luôn dựng lại mọi batch vì khoá dim đổi theo dữ liệu
     assert DATE not in steps["marts"]
 
 
