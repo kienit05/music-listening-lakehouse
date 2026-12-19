@@ -7,7 +7,6 @@ services:
       - ./:/app            # live code + data, no rebuild needed
     environment:
       SPARK_DRIVER_MEMORY: 2g
-      GOOGLE_APPLICATION_CREDENTIALS: /app/secrets/gcp-key.json
     ports:
       - "4040:4040"        # Spark UI
     env_file:
