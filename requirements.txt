@@ -1,9 +1,6 @@
 pyspark==3.5.*
-requests
-zstandard
-google-cloud-storage
-google-cloud-bigquery
-pytest
-chispa
+requests==2.34.2
+zstandard==0.26.0
+pytest==9.2.0
 pandas==3.1.2
 pyarrow==26.0.1
